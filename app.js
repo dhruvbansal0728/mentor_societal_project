@@ -41,17 +41,19 @@ function planScreen() {
 const screens = {
   welcome: landing, choose, mentors: findMentors, goal: goalForm,
   dashboard, editGoal: goalForm, session: logSession, review, skills,
-  challenge: challengeForm
+  challenge: challengeForm, summary: sessionSummary, guide: mentorGuide
 }
 
 // Discard stale topic choices and session indices when a plan is cleared or reordered.
 let planRevision = performance.timeOrigin
 
 function navigate(screen, index, replace = false) {
-  const route = {screen, index, topic, skill, planRevision}
+  const replacing = replace || main.querySelector('form') || history.state?.screen === screen
+  const from = replacing ? history.state?.from : history.state?.screen
+  const route = {screen, index, topic, skill, planRevision, from}
   const url = location.pathname + location.search + (state.sample ? '#demo' : '')
   // Leaving a form consumes it, including when using the header or Cancel.
-  if (replace || main.querySelector('form') || history.state?.screen === screen) {
+  if (replacing) {
     history.replaceState(route, '', url)
   } else {
     history.pushState(route, '', url)
@@ -63,11 +65,14 @@ function availableScreen(route) {
   if (location.hash === '#home') return 'welcome'
   if (!route) return state.sample || state.mentor !== null ? planScreen() : 'welcome'
   const {screen, index} = route
+  if (screen === 'guide') return screen
   if (state.mentor === null && route.planRevision !== planRevision) return 'welcome'
   if (screen === 'welcome' || screen === 'mentors') return screen
   if (screen === 'choose' && !state.goal) return screen
   if (!state.goal || screen === 'goal' || screen === 'choose') return planScreen()
   const last = state.goal.sessions.at(-1)
+  if (screen === 'summary' && !last) return 'dashboard'
+  if (screen === 'session' && index === undefined && last && !last.result) return 'dashboard'
   if (screen === 'review' && (!last || last.result)) return 'dashboard'
   if (screen === 'session' && index !== undefined &&
       (route.planRevision !== planRevision || !state.goal.sessions[index])) return 'dashboard'
@@ -86,13 +91,29 @@ function restoreScreen(event) {
     skill = route?.skill ?? skill
   }
   navigate(screen, screen === 'session' ? route.index : undefined, true)
+  if (draft && draft.route.screen === screen && draft.route.index === route?.index &&
+      draft.route.planRevision === planRevision && draft.demo === !!state.sample) {
+    const form = main.querySelector('form')
+    if (draft.tasks) {
+      form.querySelector('#tasks').replaceWith(draft.tasks)
+      updateTaskRows()
+    }
+    for (const [name, text] of draft.fields) {
+      const field = form.elements.namedItem(name)
+      if (!field) continue
+      field.value = text
+      if (field instanceof HTMLElement) field.dispatchEvent(new Event('input', {bubbles:true}))
+    }
+  }
+  if (screen !== 'guide') draft = null
 }
 
 window.addEventListener('popstate', restoreScreen)
 history.scrollRestoration = 'manual'
 
 function home() {
-  navigate(planScreen())
+  if (history.state?.from === planScreen()) history.back()
+  else navigate(planScreen())
 }
 
 function resetEntries() {
@@ -112,11 +133,23 @@ function startDemo() {
   topic = state.topic
   skill = state.skill
   save()
+  if (restart && history.state?.from === 'dashboard') {
+    history.back()
+    return
+  }
   navigate('dashboard', undefined, restart)
 }
 
 function welcome() {
-  if (state.sample) state = readData(false)
+  if (history.state?.from === 'welcome') {
+    history.back()
+    return
+  }
+  if (state.sample) {
+    state = readData(false)
+    // A personal plan must never navigate back into a demo dashboard.
+    history.replaceState(null, '')
+  }
   topic = state.topic
   skill = state.skill
   navigate('welcome')
@@ -194,12 +227,12 @@ function findMentors() {
 function pick(id) {
   Object.assign(state, {topic, skill, mentor:id})
   save()
-  navigate(planScreen(), undefined, !!state.goal)
+  home()
 }
 
 function form(title, fields, button, submit, step = 0) {
   show(`<h1>${title}</h1><form>${fields}
-    <div class="row"><button type="button" onclick="${step ? "navigate('mentors')" : 'home()'}">← Back</button>
+    <div class="row"><button type="button" onclick="${step ? "backToMentors()" : 'home()'}">← Back</button>
     <button class="primary">${button}</button></div></form>`, step)
   const element = main.querySelector('form')
   element.onsubmit = event => {
@@ -214,6 +247,11 @@ function form(title, fields, button, submit, step = 0) {
     const input = event.target
     input.setCustomValidity(input.required && input.value && !input.value.trim() ? 'Enter some text.' : '')
   }
+}
+
+function backToMentors() {
+  if (history.state?.from === 'mentors') history.back()
+  else navigate('mentors')
 }
 
 function rating() {
@@ -297,10 +335,51 @@ function addTask(task, index) {
   if (!task && list.children.length > 1) input.focus()
 }
 
+const prompts = `<ul class="prompts">
+  <li>What do you want to improve?</li>
+  <li>What can you do this week?</li>
+  <li>When will you review it?</li>
+</ul>`
+
+let draft = null
+function openGuide() {
+  overview.close()
+  const form = main.querySelector('form')
+  if (form) {
+    // Keep the form's history entry and hold its draft only in memory.
+    draft = {route:history.state, demo:!!state.sample, fields:new FormData(form),
+      tasks:form.querySelector('#tasks')}
+    form.remove()
+  }
+  navigate('guide')
+}
+
+function mentorGuide() {
+  show(`<h1>Mentor guide</h1><article id="guide" class="single">
+    <h2>Before the session</h2>
+    <p>Ask 10–15 students what they want help with and what makes advice hard to follow. With permission, count anonymous answers. Let students skip questions and use a fictional example based on the most common topic.</p>
+    <h2>Run a 15-minute activity</h2>
+    <h3>0–3 minutes · Introduce mentoring</h3>
+    <p>Explain how a mentor helps someone choose a small action and review it later. Ask what practising for an interview might look like.</p>
+    <h3>3–10 minutes · Practise in pairs</h3>
+    <p>Take three minutes each to play the mentor. Ask these questions and spend the last minute comparing answers.</p>
+    ${prompts}
+    <p>Agree on one action and a date. Direct personal concerns to college support services.</p>
+    <h3>10–15 minutes · Show the follow-up</h3>
+    <p>Use Career choices, Interview skills and Meera. Plan a mock interview in three tasks. Draft an introduction, practise two answers and complete the interview.</p>
+    <p>Rate confidence, log a 60-second introduction as the next action and tick the first task. Reload to show 33% progress. Simulate a week passing, review the action and log a second session.</p>
+    <h2>Collect anonymous feedback</h2>
+    <p>Invite five new volunteers to try the flow independently. With consent, ask them to rate “I know my next step” from 1 to 5 before and after. Count who completed the review without help, record difficult steps and choose one improvement. The target is four out of five.</p>
+    <button onclick="history.back()">← Back</button>
+  </article>`)
+}
+
 function logSession(index = state.goal.sessions.length) {
   const sessions = state.goal.sessions
   const session = sessions[index]
-  form(session ? 'Edit session' : 'Log a session', `<label>Session date<input type="date" required name="date"></label>
+  form(session ? 'Edit session' : 'Log a session', `${prompts}
+    <button type="button" onclick="openGuide()">Mentor guide</button>
+    <label>Session date<input type="date" required name="date"></label>
     <label>Mentor advice<textarea name="advice" required maxlength="500"></textarea></label>
     <label>Next action<input name="action" required maxlength="180"></label>
     <label>Next check-in<input name="next" type="date" required></label>`,
@@ -338,6 +417,100 @@ function review() {
       last.note = data.note
       goal.ratings.push({date:localDate(), score:data.score})
     })
+}
+
+function sessionSummary() {
+  const {title, tasks, sessions} = state.goal
+  const latest = sessions.at(-1)
+  const reviewed = sessions.findLast(session => session.result)
+  show(`<h1>Session summary</h1>
+    <article class="single">
+      <section id="summary">
+        ${state.sample || state.legacySample ? '<strong>Simulated</strong>' : ''}
+        <h2>${value(title)}</h2>
+        <p>${value(mentors[state.mentor].name)} · ${dateLabel(latest.date)}</p>
+        <h3>Tasks</h3>
+        ${tasks.map(task => `<p>${task.done ? 'Done' : 'Open'} · ${value(task.label)}</p>`).join('')}
+        <h3>Latest advice</h3><p>${value(latest.advice)}</p>
+        <h3>Next action</h3><p>${value(latest.action)}</p>
+        <p>Check-in · ${dateLabel(latest.next)}</p>
+        <h3>Latest review</h3>
+        ${reviewed ? `<p>${value(reviewed.action)}</p><p>${value(reviewed.result)} · ${value(reviewed.note)}</p>` :
+          '<p>No action reviewed yet.</p>'}
+      </section>
+      <div class="actions">
+        <button class="primary" onclick="shareSummary()">Share</button>
+        <button onclick="window.print()">Print</button>
+      </div>
+      <p role="status" id="shareStatus"></p>
+      <button onclick="home()">← My progress</button>
+    </article>`)
+}
+
+async function shareSummary() {
+  const text = main.querySelector('#summary').innerText
+  const status = main.querySelector('#shareStatus')
+  status.textContent = ''
+  if (navigator.share) {
+    try {
+      await navigator.share({title:'MentorLink session summary', text})
+      return
+    } catch (error) {
+      if (error.name === 'AbortError') return
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    status.textContent = 'Summary copied to clipboard.'
+  } catch {
+    status.textContent = 'Select the summary text above to copy it manually.'
+  }
+}
+
+function calendarText(text) {
+  return text.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n')
+}
+
+// Fold at 75 UTF-8 bytes without splitting a character.
+function foldCalendarLine(line) {
+  const encoder = new TextEncoder()
+  let output = ''
+  let size = 0
+  for (const character of line) {
+    const bytes = encoder.encode(character).length
+    if (size + bytes > 75) {
+      output += '\r\n '
+      size = 1
+    }
+    output += character
+    size += bytes
+  }
+  return output
+}
+
+function downloadCheckIn() {
+  const session = state.goal.sessions.at(-1)
+  if (!session || session.result) return
+  const end = new Date(session.next + 'T12:00:00')
+  end.setDate(end.getDate() + 1)
+  const endDate = [end.getFullYear(), end.getMonth() + 1, end.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('')
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MentorLink//Check-in//EN',
+    'BEGIN:VEVENT', 'UID:' + crypto.randomUUID() + '@mentorlink', 'DTSTAMP:' + stamp,
+    'DTSTART;VALUE=DATE:' + session.next.replaceAll('-', ''), 'DTEND;VALUE=DATE:' + endDate,
+    'SUMMARY:MentorLink check-in',
+    'DESCRIPTION:' + calendarText(state.goal.title + '\n' + session.action),
+    'END:VEVENT', 'END:VCALENDAR'
+  ]
+  const file = new Blob([lines.map(foldCalendarLine).join('\r\n') + '\r\n'],
+    {type:'text/calendar;charset=utf-8'})
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = 'mentorlink-' + session.next + '.ics'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
 function skills() {
@@ -390,7 +563,7 @@ function finishGoal() {
   state.history.unshift({...state.goal, mentor:mentors[state.mentor].name, skill:state.skill})
   state.goal = null
   save()
-  home()
+  navigate('goal', undefined, true)
 }
 
 function dashboard(keep = false) {
@@ -412,14 +585,17 @@ function dashboard(keep = false) {
     ${percent === 100 ? pending ? '<p>Review your last action to finish this goal.</p>' : '<button onclick="finishGoal()">Finish goal</button>' : ''}
     </article><article class="next"><h2>${pending ? 'Next action' : 'Mentoring session'}</h2>
     ${pending ? `<p>${value(last.action)}</p><strong>Check-in ${last.next < today ? 'overdue' : last.next === today ? 'due today' : ''} · ${dateLabel(last.next)}</strong>
-    <button class="primary" onclick="navigate('review')">Review last action</button>` :
+    <button class="primary" onclick="navigate('review')">Review last action</button>
+    <button onclick="downloadCheckIn()">Add check-in to calendar</button>` :
     `<p>Record your mentor’s advice and decide what to try next.</p><button class="primary" onclick="navigate('session')">Log a session</button>`}</article>
     <article><h2>Weekly challenge</h2>${challenge ? `<label class="check"><input type="checkbox" onchange="toggleChallenge()" ${challenge.done ? 'checked' : ''}>${value(challenge.text)}</label>` :
     `<button onclick="navigate('challenge')">+ Set challenge</button>`}</article>
     <article><h2>${state.skill}</h2><p>Confidence · First ${goal.ratings[0].score}/5 · Latest ${goal.ratings.at(-1).score}/5</p>
     <div class="scores" aria-hidden="true">${[1,2,3,4,5].map(n => `<i class="${n <= goal.ratings.at(-1).score ? 'filled' : ''}"></i>`).join('')}</div>
     <button onclick="navigate('skills')">View ratings</button></article>
-    <article class="wide"><h2>Session history</h2>${historyFor(goal) || '<p>Your saved sessions will appear here.</p>'}
+    <article class="wide"><h2>Session history</h2>
+    ${last ? `<button onclick="navigate('summary')">Session summary</button>` : ''}
+    ${historyFor(goal) || '<p>Your saved sessions will appear here.</p>'}
     ${archives()}</article></div>`, 0, keep)
 }
 

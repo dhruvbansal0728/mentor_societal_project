@@ -143,6 +143,18 @@ main:has(.hero) {width:100%;max-width:none}
 .grid progress {height:20px}
 .entry small {margin-top:6px}
 .entry p {margin:8px 0}
+#summary p {white-space:pre-wrap}
+.prompts {padding:14px 16px;background:#f4f1ff;border-radius:12px}
+.prompts li {display:list-item;list-style:inside disc;color:var(--ink)}
+.prompts li+li {margin-top:6px}
+.prompts li+li:before {display:none}
+#summary strong {display:block;color:var(--purple);margin-bottom:10px}
+@media print {
+ header,footer,button,.actions,#notice,#shareStatus {display:none}
+ body,.single {background:white;color:black}
+ main,.single {width:100%;max-width:none;border:0;padding:0}
+ h2,h3 {break-after:avoid}
+}
 .entry .actions {margin-top:12px;gap:8px}
 .entry button,.grid .plain,#tasks button {padding:7px 12px;font-size:14px}
 .entry .delete,.overdue {color:#ad3527}
