@@ -4,25 +4,41 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>MentorLink · Youth mentoring</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="mentors.js"></script>
-  <script defer src="storage.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="storage.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <header><nav>
-    <button class="brand" onclick="home()" aria-label="MentorLink home">
+    <button class="brand" onclick="welcome()" aria-label="MentorLink home">
       <svg width="39" height="39" viewBox="0 0 40 40" fill="#6244d6">
         <circle cx="12" cy="8" r="5"/><circle cx="29" cy="8" r="5" fill="#f99b58"/>
         <path d="M2 15Q19 15 19 29V37Q2 35 2 22Z M38 15Q21 15 21 29V37Q38 35 38 22Z"/>
       </svg>MentorLink
     </button>
-    <details id="menu"><summary>Demo tools <span>⌄</span></summary>
-      <aside><button onclick="replaceData(true)">Load sample data</button><button onclick="replaceData(false)">Reset</button></aside>
-    </details>
+    <button class="plain" onclick="overview.showModal()">About the project</button>
+    <button id="resume" onclick="home()">My progress</button>
   </nav></header>
   <div id="notice" role="status"></div>
   <main tabindex="-1"></main>
-  <footer>Entries stay in this browser. Leave out private, family and health details.</footer>
+  <footer>Entries stay in this browser. Leave out private, family and health details.
+    <button class="plain" id="reset" onclick="resetEntries()">Reset my entries</button>
+  </footer>
+  <dialog id="overview" aria-labelledby="about">
+    <button class="close" aria-label="Close" onclick="overview.close()">×</button>
+    <small>Youth Mentoring Programmes · Semester 3</small>
+    <h2 id="about">Why MentorLink?</h2>
+    <p>A workshop can introduce a career path, but a student may leave unsure what to practise. MentorLink gives the student and mentor a record of what they agreed to try and when to review it.</p>
+    <h3>How a session works</h3>
+    <p>In a 15-minute classroom activity, students pair up, agree on one action and schedule a check-in. At the next meeting, they review what happened and choose a new step.</p>
+    <h3>What the prototype demonstrates</h3>
+    <p>It ranks fictional mentors by topic and skill. Students record conversations themselves. Task completion and self-rated confidence are tracked separately.</p>
+    <h3>How we plan to evaluate it</h3>
+    <p>Our target is for four of five volunteers to find and review their next action without help after reopening the app. We will also ask how clear their next step feels before and after the activity.</p>
+    <h3>UN Sustainable Development Goals</h3>
+    <p>Study support (SDG 4), career preparation (SDG 8) and wider access to guidance (SDG 10).</p>
+    <button class="primary" onclick="overview.close()">Back to MentorLink</button>
+  </dialog>
 </body>
 </html>

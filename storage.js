@@ -22,9 +22,13 @@ function sampleData() {
       title: 'Prepare for my first mock interview', target: localDate(14),
       tasks: ['Draft a self-introduction', 'Practise two answers', 'Complete a mock interview']
         .map((label, index) => ({label, done: index === 0})),
-      sessions: [{date: localDate(-8), advice: 'Start with a project you enjoyed.',
-        action: 'Practise a 60-second introduction', next: localDate(-1)}],
-      ratings: [{date: localDate(-8), score: 2}]
+      sessions: [
+        {date:localDate(-14), advice:'Introduce yourself through a project you enjoyed.',
+          action:'Write a short introduction', next:localDate(-7), result:'Done',
+          note:'I wrote a draft about our college project.'},
+        {date: localDate(-7), advice: 'Time yourself and ask a friend for feedback.',
+          action: 'Practise a 60-second introduction', next: localDate(0)}],
+      ratings: [{date:localDate(-14), score:2}, {date:localDate(-7), score:3}]
     }
   }
 }
@@ -32,7 +36,16 @@ function sampleData() {
 let storageError = false
 function readData() {
   try {
-    return JSON.parse(localStorage.getItem(key)) || initialData()
+    if (location.hash === '#demo') {
+      return JSON.parse(sessionStorage.getItem(key)) || sampleData()
+    }
+    const saved = JSON.parse(localStorage.getItem(key))
+    // Keep older sample entries accessible without mixing them into a new plan.
+    if (saved?.sample) {
+      saved.legacySample = true
+      saved.sample = false
+    }
+    return saved || initialData()
   } catch {
     storageError = true
     return initialData()
@@ -41,7 +54,8 @@ function readData() {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify(state))
+    const storage = state.sample ? sessionStorage : localStorage
+    storage.setItem(key, JSON.stringify(state))
     storageError = false
   } catch {
     storageError = true

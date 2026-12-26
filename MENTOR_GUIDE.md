@@ -17,7 +17,7 @@ Count answers per option. Use the most common topic for a fictional example. Kee
 
 **Minutes 10–15.** Open index.html in a browser. Select Career choices, Interview skills and Meera. Enter “Prepare for my first mock interview” with a future target date and three tasks. Draft an introduction, practise two answers and complete a mock interview. Rate starting confidence, save and log a session. Enter “Practise a 60-second introduction” as the next action. Tick the first task and reload to show 33%. Simulate a week passing, review the action and log a second session.
 
-For a shorter demonstration, use Demo tools → Load sample data on a separate demonstration browser. This replaces that browser’s MentorLink entries after confirmation. Show the overdue check-in and explain that progress is simulated.
+For a shorter demonstration, choose Try demo on the home page. Explain that the student has completed one of three tasks and has a check-in today. Review the introduction, record a confidence score and show the result in session history. Choose Restart demo to repeat or Exit demo to return to the home page. Demo changes stay separate from personal entries.
 
 ## Anonymous usability test
 

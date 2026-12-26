@@ -11,10 +11,6 @@ button:hover,summary:hover {color:var(--purple);border-color:var(--purple)}
 .brand {border:0;padding:0;gap:9px;font-size:25px;letter-spacing:-1px;font-weight:750}
 details {position:relative}
 summary {list-style:none}
-#menu summary {font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 14px}
-summary span {margin-left:7px}
-aside {position:absolute;right:0;top:48px;z-index:3;display:grid;width:200px;padding:6px;border-radius:12px;background:white;box-shadow:0 8px 32px #24175020}
-aside button {text-align:left;border:none}
 #notice:not(:empty),.callout {padding:10px;background:#fff0cd;text-align:center}
 main {width:min(92%,1060px);margin:auto;text-align:center;outline:none}
 ol {justify-content:center;margin:48px auto 36px;padding:0}
@@ -40,7 +36,7 @@ p,small,footer {color:var(--muted)}
 .topics img {display:block;width:78%;max-width:158px;margin:0 auto 8px}
 .topics button:hover {transform:translateY(-3px)}
 .topics [aria-pressed=true] {border-color:var(--purple);box-shadow:0 4px 12px #623ad712;color:#5032be}
-i {position:absolute;top:13px;right:13px;height:21px;width:21px;border-radius:50%;background:#ffffffcc;border:1px solid #25204232}
+.topics i {position:absolute;top:13px;right:13px;height:21px;width:21px;border-radius:50%;background:#ffffffcc;border:1px solid #25204232}
 [aria-pressed=true] i:before {content:'✓';display:block;font: bold 14px/19px Arial}
 .skills {margin:36px 0 30px}
 .chips {justify-content:center;gap:12px;flex-wrap:wrap;margin-top:18px}
@@ -88,14 +84,13 @@ fieldset .chips {justify-content:start;margin:8px 0}
  nav {height:64px}
  .brand {font-size:20px;gap:5px}
  .brand svg {width:30px}
- #menu summary {padding:6px 9px;font-size:12px}
  ol {margin:26px 0;justify-content:space-around}
  li {font-size:12px;gap:4px}
  li+li:before {display:none}
  li b {width:22px;line-height:22px}
  .lead {font-size:15px;margin:10px auto 22px}
  .topics button {font-size:clamp(11px,3.2vw,15px)}
- i {top:5px;right:5px;transform:scale(.74)}
+ .topics i {top:5px;right:5px;transform:scale(.74)}
  .skills {margin:24px 0}
  h2 {font-size:19px}
  .chips {gap:7px;margin-top:12px}
@@ -103,4 +98,71 @@ fieldset .chips {justify-content:start;margin:8px 0}
  article,form {padding:18px;min-width:0}
  .primary {padding:13px 19px}
  footer {padding-top:30px}
+}
+
+.plain {background:transparent;border:0;padding:6px;color:#50476b}
+nav .plain {margin-left:auto}
+#reset {color:var(--purple)}
+#notice:not(:empty) {background:#eee9ff;font-size:14px;font-weight:600}
+#notice button {padding:4px 10px;font-size:13px;margin-left:8px}
+dialog {border:0;border-radius:24px;width:min(92%,620px);color:inherit;padding:32px}
+dialog::backdrop {background:#1e173e80}
+.close {float:right;padding:0 10px;font-size:23px}
+dialog h2 {margin:12px 0;font-size:28px}
+h3 {margin:18px 0 5px;letter-spacing:-.4px}
+dialog .primary {margin-top:20px}
+main:has(.hero) {width:100%;max-width:none}
+.hero {background:white;display:flex;align-items:center;text-align:left;padding:clamp(42px,5vw,84px) max(5%,(100% - 1160px)/2);gap:2%}
+.hero>div {width:47%}
+.hero img {width:51%;mix-blend-mode:multiply}
+.hero h1 {font-size:clamp(44px,5.2vw,72px);line-height:1.06;letter-spacing:-.055em}
+.hero em {color:var(--purple);font-style:normal}
+.eyebrow {text-transform:uppercase;color:#6242c1;letter-spacing:1.7px;font-size:13px;font-weight:700;margin-bottom:18px}
+.hero p {font-size:clamp(17px,1.5vw,21px);max-width:460px;margin:22px 0 30px}
+.actions,.actions button,.process>div,.scores {display:flex;align-items:center;gap:14px}
+.actions button {height:54px;gap:10px;padding:0 26px}
+.actions button+button {color:#5335bb;border-color:#c8bdf0}
+.actions span {margin:0}
+.how {max-width:1160px;width:90%;margin:36px auto}
+.how h2 {font-size:32px;letter-spacing:-1.3px}
+.process {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.process>div {background:white;border:1px solid var(--line);border-radius:20px;text-align:left;padding:24px 18px}
+.process img {width:25%;border-radius:16px;background:#dff7ef}
+.process>div:nth-child(2) img {background:#ede7ff}
+.process>div:last-child img {background:#fff5d7}
+.process h3 {margin:0 0 6px;font-size:20px}
+.process p {font-size:15px}
+.check:has(:checked) {color:#64726c}
+.scores {gap:6px}
+.scores i {background:#efedf8;flex:1;height:8px;border-radius:8px}
+.scores .filled {background:#6345d8}
+.next .primary {display:block}
+.next {background:linear-gradient(125deg,#ebe5ff,#f3eeff)}
+.grid article:nth-child(3) {background:#fffbef}
+.grid article:nth-child(4) {background:#f1fcf8}
+.grid progress {height:20px}
+.entry small {margin-top:6px}
+.entry p {margin:8px 0}
+@media(max-width:950px){
+ .process>div {display:block}
+ .process img {width:68px}
+ .actions button {padding:0 16px}
+}
+@media(max-width:760px){
+ .hero {flex-direction:column;text-align:center;padding:34px 4% 24px;gap:22px}
+ .hero>div {width:100%}
+ .hero h1 {font-size:clamp(38px,11vw,56px)}
+ .hero p {margin:16px auto 22px;max-width:380px}
+ .hero img {width:min(94%,390px)}
+ .actions {justify-content:center;gap:8px}
+ .actions button {font-size:14px;height:48px;padding:0 12px;gap:6px}
+ .process {grid-template-columns:1fr;gap:12px}
+ .process>div {display:flex;padding:18px}
+ .how {margin:26px auto}
+ nav {gap:4px}
+ nav .plain,#resume {font-size:12px;padding:5px}
+ nav:has(#resume:not([hidden])) .plain {display:none}
+ body:has(.hero) #resume {display:none}
+ body:has(.hero) nav .plain {display:block}
+ #notice span {display:block;margin-bottom:6px}
 }

@@ -1,5 +1,5 @@
 const main = document.querySelector('main')
-const menu = document.querySelector('#menu')
+const overview = document.querySelector('#overview')
 let state = readData()
 let topic = state.topic
 let skill = state.skill
@@ -23,8 +23,11 @@ function show(content, step = 0, keepPosition = false) {
     (step === 3 && state.history.length ? '<article class="single"><h2>Finished goals</h2>' + archives() + '</article>' : '')
   main.querySelectorAll('[data-text]').forEach(node => node.textContent = values[node.dataset.text])
   values = []
-  document.querySelector('#notice').textContent = storageError ? 'Browser storage unavailable. Changes may be lost on reload.' :
-    state.sample ? 'Simulated progress · Sample data' : ''
+  document.querySelector('#resume').hidden = !state.goal || !!state.sample
+  document.querySelector('#reset').hidden = !!state.sample || state.mentor === null
+  document.querySelector('#notice').innerHTML = (storageError ? 'Browser storage unavailable. Changes may be lost on reload.' : '') +
+    (state.sample ? '<span>Demo · Simulated progress</span><button onclick="startDemo()">Restart demo</button><button onclick="welcome()">Exit demo</button>' :
+      state.legacySample ? 'Previously saved sample · Simulated progress' : '')
   if (!keepPosition) {
     main.focus({preventScroll: true})
     window.scrollTo(0, 0)
@@ -32,25 +35,50 @@ function show(content, step = 0, keepPosition = false) {
 }
 
 function home() {
-  menu.open = false
   if (state.goal) dashboard()
   else if (state.mentor !== null) goalForm()
   else choose()
 }
 
-function replaceData(sample) {
-  menu.open = false
-  if (!confirm(sample ? 'Replace all MentorLink entries with sample data?' : 'Erase all MentorLink entries in this browser?')) return
-  state = sample ? sampleData() : initialData()
+function resetEntries() {
+  if (!confirm('Erase your goals, sessions and ratings in this browser?')) return
+  state = initialData()
   topic = state.topic
   skill = state.skill
+  save()
+  welcome()
+}
+
+function startDemo() {
+  history.replaceState(null, '', '#demo')
+  state = sampleData()
   save()
   home()
 }
 
-document.addEventListener('click', event => {
-  if (!menu.contains(event.target)) menu.open = false
-})
+function welcome() {
+  if (state.sample) {
+    history.replaceState(null, '', location.pathname + location.search)
+    state = readData()
+  }
+  topic = state.topic
+  skill = state.skill
+  show(`<section class="hero">
+    <div><div class="eyebrow">Youth mentoring programme</div>
+    <h1>Turn advice into<br><em>real progress.</em></h1>
+    <p>Find a mentor, set a personal goal and follow up on your next step, one check-in at a time.</p>
+    <div class="actions"><button class="primary" onclick="home()">${state.mentor === null ? 'Get started' : 'Continue my plan'} <span>→</span></button>
+    <button onclick="startDemo()"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6L14 10L8 14Z" fill="currentColor"/></svg>Try demo</button></div></div>
+    <img src="mentoring.png" alt="A mentor and student planning a goal together">
+  </section>
+  <section class="how"><h2>How it works</h2>
+    <div class="process">
+    <div><img src="art.svg#t2" alt=""><div><h3>Find a mentor</h3><p>Choose a skill and see who can help you practise it.</p></div></div>
+    <div><img src="art.svg#t0" alt=""><div><h3>Make a plan</h3><p>Break your goal into small tasks and set a check-in date.</p></div></div>
+    <div><img src="art.svg#t3" alt=""><div><h3>Review progress</h3><p>Track what you’ve done and decide what to try next.</p></div></div>
+    </div>
+  </section>`)
+}
 
 function choose(keep = false) {
   show(`<h1>What would you like to work on?</h1>
@@ -252,9 +280,15 @@ function dashboard(keep = false) {
     <article><h2>Weekly challenge</h2>${challenge ? `<label class="check"><input type="checkbox" onchange="toggleChallenge()" ${challenge.done ? 'checked' : ''}>${value(challenge.text)}</label>` :
     '<button onclick="challengeForm()">+ Set challenge</button>'}</article>
     <article><h2>${state.skill}</h2><p>Confidence · First ${goal.ratings[0].score}/5 · Latest ${goal.ratings.at(-1).score}/5</p>
+    <div class="scores" aria-hidden="true">${[1,2,3,4,5].map(n => `<i class="${n <= goal.ratings.at(-1).score ? 'filled' : ''}"></i>`).join('')}</div>
     <button onclick="skills()">View ratings</button></article>
     <article class="wide"><h2>Session history</h2>${historyFor(goal) || '<p>Your saved sessions will appear here.</p>'}
     ${archives()}</article></div>`, 0, keep)
 }
 
-home()
+if (location.hash === '#home') {
+  history.replaceState(null, '', location.pathname + location.search)
+  welcome()
+}
+else if (state.sample || state.mentor !== null) home()
+else welcome()
