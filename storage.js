@@ -34,10 +34,11 @@ function sampleData() {
 }
 
 let storageError = false
-function readData() {
+function readData(demo = location.hash === '#demo') {
   try {
-    if (location.hash === '#demo') {
-      return JSON.parse(sessionStorage.getItem(key)) || sampleData()
+    if (demo) {
+      const saved = JSON.parse(sessionStorage.getItem(key))
+      return saved?.sample ? saved : sampleData()
     }
     const saved = JSON.parse(localStorage.getItem(key))
     // Keep older sample entries accessible without mixing them into a new plan.
@@ -48,7 +49,7 @@ function readData() {
     return saved || initialData()
   } catch {
     storageError = true
-    return initialData()
+    return demo ? sampleData() : initialData()
   }
 }
 

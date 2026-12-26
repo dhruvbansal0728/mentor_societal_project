@@ -143,6 +143,14 @@ main:has(.hero) {width:100%;max-width:none}
 .grid progress {height:20px}
 .entry small {margin-top:6px}
 .entry p {margin:8px 0}
+.entry .actions {margin-top:12px;gap:8px}
+.entry button,.grid .plain,#tasks button {padding:7px 12px;font-size:14px}
+.entry .delete,.overdue {color:#ad3527}
+.overdue {margin-left:6px}
+.grid .plain,.lead .plain {color:var(--purple);font-size:15px}
+#tasks .row {margin-top:8px;gap:6px}
+#tasks input {margin:0}
+#tasks button {flex:none}
 @media(max-width:950px){
  .process>div {display:block}
  .process img {width:68px}
@@ -161,8 +169,8 @@ main:has(.hero) {width:100%;max-width:none}
  .how {margin:26px auto}
  nav {gap:4px}
  nav .plain,#resume {font-size:12px;padding:5px}
- nav:has(#resume:not([hidden])) .plain {display:none}
- body:has(.hero) #resume {display:none}
- body:has(.hero) nav .plain {display:block}
+ nav {width:94%}
+ nav:has(#resume:not([hidden])) .brand {font-size:18px;gap:3px}
+ nav:has(#resume:not([hidden])) .brand svg {width:25px}
  #notice span {display:block;margin-bottom:6px}
 }
