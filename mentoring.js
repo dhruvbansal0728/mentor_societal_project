@@ -1,5 +1,5 @@
 const {createHash} = require('node:crypto')
-const {topics} = require('./mentors.js')
+const {topics, mentors} = require('./mentors.js')
 
 function schema(primaryKey) {
   return `
@@ -34,17 +34,37 @@ function checkSkill(topic, skill) {
   check(Number.isInteger(topic) && topics[topic]?.slice(1).includes(skill), 'Choose a skill for this topic.')
 }
 
+// Classroom inboxes have independent access keys, separate from volunteer profiles.
+function classroomOwner(id, key) {
+  check(Number.isInteger(id) && mentors[id] && typeof key === 'string' && /^[a-f0-9]{64}$/.test(key),
+    'Invalid classroom invitation.')
+  return createHash('sha256').update('Classroom ' + id + '.' + key).digest('hex')
+}
+
 const profile = 'SELECT id, name, topic, skill, intro, available FROM mentors'
 const requestInfo = `SELECT r.id, r.name AS student, r.skill, r.note, r.status, m.name AS mentor,
-  m.id AS "mentorId", m.topic FROM requests r JOIN mentors m ON m.id = r.mentor`
+  m.id AS "mentorId", m.topic, m.available AS availability FROM requests r JOIN mentors m ON m.id = r.mentor`
 
 async function api(query, path, owner, data) {
   const all = (sql, ...params) => query(sql, params)
   const one = async (sql, ...params) => (await all(sql, ...params))[0]
   if (path === 'mentors') return all(profile + ' WHERE available = 1 ORDER BY id DESC')
   const mentor = await one(profile + ' WHERE owner = ?', owner)
+  if (path === 'picker') {
+    const profiles = await all(profile + ' WHERE available = 1 OR owner = ? ORDER BY name', owner)
+    const owners = [owner]
+    for (const person of mentors) {
+      const key = data.keys?.[person.id]
+      owners.push(key ? classroomOwner(person.id, key) : null)
+    }
+    const counts = await all(`SELECT m.owner, count(*) AS pending FROM requests r
+      JOIN mentors m ON m.id = r.mentor WHERE r.status = 'pending'
+      AND m.owner IN (${owners.map(() => '?').join(',')}) GROUP BY m.owner`, ...owners)
+    const pending = owners.map(key => Number(counts.find(row => row.owner === key)?.pending || 0))
+    return {profiles, mine:mentor?.id, pending:pending[0], classroom:pending.slice(1)}
+  }
   if (path === 'edit') {
-    check(mentor, 'Profile unavailable.', 403)
+    check(mentor && mentor.available >= 0, 'Profile unavailable.', 403)
     checkSkill(data.topic, data.skill)
     const active = await one("SELECT 1 FROM requests WHERE mentor = ? AND status IN ('pending','accepted')", mentor.id)
     check(!active, 'Finish your open requests and conversations before changing your profile.', 409)
@@ -58,7 +78,7 @@ async function api(query, path, owner, data) {
       RETURNING id, name, topic, skill, intro, available`, owner, field(data.name, 40), data.topic, data.skill, field(data.intro, 160))
   }
   if (path === 'availability') {
-    check(mentor && typeof data.available === 'boolean', 'Profile unavailable.', 403)
+    check(mentor && mentor.available >= 0 && typeof data.available === 'boolean', 'Profile unavailable.', 403)
     await all('UPDATE mentors SET available = ? WHERE owner = ?', Number(data.available), owner)
     return {}
   }
@@ -72,16 +92,41 @@ async function api(query, path, owner, data) {
   }
   if (path === 'request') {
     checkSkill(data.topic, data.skill)
-    check(Number.isInteger(data.mentorId), 'Select a mentor.')
+    const name = field(data.name, 40)
+    const note = field(data.note, 400)
+    let target
+    let classroom
+    if (data.classroom) {
+      const {id, key} = data.classroom
+      classroom = classroomOwner(id, key)
+      check(mentors[id].areas.includes(data.topic), 'Choose a mentor for this topic.')
+      target = await one(profile + ' WHERE owner = ?', classroom)
+    } else {
+      check(Number.isInteger(data.mentorId), 'Select a mentor.')
+      target = await one(profile + ' WHERE id = ? AND available = 1', data.mentorId)
+    }
     const active = await one(requestInfo + " WHERE r.student = ? AND r.status IN ('pending','accepted')", owner)
     if (active) {
-      check(active.mentorId === data.mentorId && active.skill === data.skill,
+      check(active.mentorId === target?.id && active.skill === data.skill && active.topic === data.topic,
         'You already have an active request. Open it before switching mentors.', 409)
       return active
     }
-    const target = await one(profile + ' WHERE id = ? AND available = 1', data.mentorId)
+    if (classroom) {
+      const person = mentors[data.classroom.id]
+      // A negative availability keeps classroom roles out of the public directory.
+      if (!target) {
+        target = await one(`INSERT INTO mentors(owner,name,topic,skill,intro,available)
+          VALUES(?,?,?,?,?,-1) RETURNING id, topic`, classroom, person.name, data.topic, data.skill, person.intro)
+      } else if (target.topic !== data.topic) {
+        const busy = await one("SELECT 1 FROM requests WHERE mentor = ? AND status IN ('pending','accepted')", target.id)
+        check(!busy, 'Finish the current classroom session first.', 409)
+        target = await one('UPDATE mentors SET topic = ?, skill = ? WHERE id = ? RETURNING id, topic',
+          data.topic, data.skill, target.id)
+      }
+    }
     check(target && target.topic === data.topic, 'This mentor is unavailable. Choose another mentor.', 409)
-    const result = await one('INSERT INTO requests(student,mentor,name,skill,note) VALUES(?,?,?,?,?) RETURNING id', owner, target.id, field(data.name, 40), data.skill, field(data.note, 400))
+    const result = await one('INSERT INTO requests(student,mentor,name,skill,note) VALUES(?,?,?,?,?) RETURNING id',
+      owner, target.id, name, data.skill, note)
     return one(requestInfo + ' WHERE r.id = ?', result.id)
   }
   if (path === 'current') {
@@ -150,11 +195,18 @@ async function handle(req, res, database) {
     }
     check(path.startsWith('api/') && req.method === 'POST', 'Not found.', 404)
     const token = req.headers.authorization
-    check(/^Bearer [a-f0-9]{64}$/.test(token), 'Browser access key required.', 403)
-    const owner = createHash('sha256').update(token).digest('hex')
     const data = await readBody(req)
     const action = path.slice(4)
-    const write = !['inbox', 'current', 'thread'].includes(action)
+    const classroom = /^Classroom (\d+)\.([a-f0-9]{64})$/.exec(token)
+    let owner
+    if (classroom) {
+      check(['inbox', 'thread', 'status', 'message'].includes(action), 'Choose a mentor profile.', 403)
+      owner = classroomOwner(Number(classroom[1]), classroom[2])
+    } else {
+      check(/^Bearer [a-f0-9]{64}$/.test(token), 'Browser access key required.', 403)
+      owner = createHash('sha256').update(token).digest('hex')
+    }
+    const write = !['inbox', 'current', 'thread', 'picker'].includes(action)
     const result = await database(query => api(query, action, owner, data), write)
     res.end(JSON.stringify(result))
   } catch (error) {

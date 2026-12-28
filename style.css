@@ -213,6 +213,28 @@ main:has(.hero) {width:100%;max-width:none}
 .matches .connect-banner {margin:0;flex-direction:row;align-items:center}
 #practice:not(:first-child) {margin-top:32px}
 #practice>p {margin-top:6px}
+.student-name {max-width:360px;margin:20px auto;text-align:left;font-size:15px}
+.offline .student-name {display:none}
+#practice button:disabled {cursor:wait;opacity:.6}
+.connect-banner .plain {color:var(--purple);padding:8px 0 0}
+.panel-body>label {margin:18px 0}
+#switch {display:inline-block;margin-top:14px}
+#switch[hidden] {display:none}
+#picker {max-width:980px;margin:auto}
+#picker h2 {text-align:left}
+.people {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:16px;margin:16px auto 32px}
+.person {display:flex;align-items:center;gap:14px;text-align:left;padding:20px 16px;border:1px solid var(--line);background:white;border-radius:18px;color:var(--ink);text-decoration:none}
+.person strong {font-size:18px;letter-spacing:-.3px;overflow-wrap:anywhere}
+.person small {font-size:14px;margin-top:4px}
+.person .avatar {flex:none;font-weight:700;width:48px;height:48px}
+.person:nth-child(3n+2) .avatar {background:#dff7ef;color:#176252}
+.person:nth-child(3n) .avatar {background:#ffefdf;color:#944415}
+a.person:hover,a.person:focus-visible {border-color:var(--purple);box-shadow:0 4px 12px #623ad712}
+.open-arrow,.pending-count {color:var(--purple);margin-left:auto;font-size:22px}
+.pending-count {font-size:13px;white-space:nowrap;font-weight:700;color:white;background:var(--purple);padding:4px 9px;border-radius:20px}
+#inbox>h2 {color:#5235b7}
+#join {display:inline-block;margin-bottom:36px}
+#join[hidden] {display:none}
 #portal-status:not(:empty) {margin:20px auto}
 #inbox {margin:30px auto}
 #inbox>h2 {margin-top:36px;text-align:left}

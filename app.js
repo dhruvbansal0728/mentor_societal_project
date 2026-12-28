@@ -127,6 +127,7 @@ async function resetEntries() {
     try {
       const current = await connect('current', {})
       if (current.id) await connect('status', {id:current.id, status:'closed'})
+      forgetClassroom(state.connection)
     } catch (error) {
       alert(error.message)
       return
@@ -232,12 +233,15 @@ function findMentors() {
   show(`<h1>Choose your mentor</h1><p class="lead">${topics[topic][0]} · ${skill}</p>
     ${state.sample ? '' : '<section id="directory" aria-live="polite">Checking for available mentors…</section>'}
     <section id="practice">
-    <h2>Practice profiles</h2><p>These fictional mentors are for practising the steps on your own.</p>
+    ${state.sample ? '<h2>Practice profiles</h2>' : `<h2>Classroom mentors</h2>
+      <p id="classroom-help">Choosing a name sends a request to that classroom inbox. A classmate can play the mentor.</p>
+      <label class="student-name">Your display name (optional)<input maxlength="40" placeholder="Classroom student"></label>
+      <p id="classroom-error" role="alert"></p>`}
     <div class="matches">${matches.map(m => `
     <article><strong class="avatar">${m.name.split(' ').map(s => s[0]).join('')}</strong>
     <h2>${m.name}</h2><small>${m.skills.includes(skill) ? skill + ' · Skill match' : topics[topic][0] + ' · Topic match'}</small>
-    <p>${m.intro}</p>${state.goal && state.mentor === m.id ? '<strong>Current mentor</strong>' :
-      `<button onclick="pick(${m.id})">Choose ${m.name.split(' ')[0]}</button>`}</article>`).join('') ||
+    <p>${m.intro}</p>
+    <button onclick="chooseClassroom(${m.id})">Choose ${m.name.split(' ')[0]}</button></article>`).join('') ||
     '<p>No mentors available. Try another topic.</p>'}</div></section>
     ${state.goal || activeConnection() ? '<button onclick="home()">← My plan</button>' :
       `<button onclick="navigate('choose')">← Change topic</button>`}`, state.goal ? 0 : 2)

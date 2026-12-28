@@ -2,22 +2,46 @@
 const mentorPortal = document.body.id === 'mentor-portal'
 const role = mentorPortal ? 'mentor' : 'student'
 const accessKey = 'mentorlink-access-' + role
+const selectedProfile = mentorPortal ? new URLSearchParams(location.search).get('as') : null
+const classroomMentor = mentors.find(person => String(person.id) === selectedProfile)
 
 function randomKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function browserKey(name) {
+  let key = localStorage.getItem(name)
+  if (!key) {
+    key = randomKey()
+    localStorage.setItem(name, key)
+  }
+  return key
+}
+
+function classroomKey(id) {
+  return browserKey('mentorlink-classroom-' + id)
+}
+
+function forgetClassroom(connection) {
+  if (connection?.classroomId !== undefined) {
+    localStorage.removeItem('mentorlink-classroom-' + connection.classroomId)
+  }
+}
+
+// An invitation grants just this tab access to one classroom role.
+function authorization() {
+  if (!classroomMentor) return 'Bearer ' + browserKey(accessKey)
+  const invitation = location.hash.slice(1)
+  const key = /^[a-f0-9]{64}$/.test(invitation) ? invitation : classroomKey(classroomMentor.id)
+  return 'Classroom ' + classroomMentor.id + '.' + key
 }
 
 async function connect(action, data) {
   let options = {signal:AbortSignal.timeout(9000)}
   if (data) {
     try {
-      let token = localStorage.getItem(accessKey)
-      if (!token) {
-        token = randomKey()
-        localStorage.setItem(accessKey, token)
-      }
       options.method = 'POST'
-      options.headers = {'Content-Type':'application/json', Authorization:'Bearer ' + token}
+      options.headers = {'Content-Type':'application/json', Authorization:authorization()}
       options.body = JSON.stringify(data)
     } catch {
       throw new Error('Enable browser storage to use mentor requests.')

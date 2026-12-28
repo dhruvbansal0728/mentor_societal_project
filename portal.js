@@ -2,7 +2,43 @@ const signup = document.querySelector('form')
 const inbox = document.querySelector('#inbox')
 const notice = document.querySelector('#portal-status')
 const fields = signup.elements
+const picker = document.querySelector('#picker')
+const heading = document.querySelector('h1')
+let refreshInbox
 let editing = false
+
+function personCard(name, detail, destination, pending) {
+  const card = document.createElement(destination ? 'a' : 'div')
+  card.className = 'person'
+  if (destination) card.href = destination
+  card.innerHTML = `<span class="avatar" aria-hidden="true"></span>
+    <span><strong></strong><small></small></span>`
+  const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')
+  displayText(card, '.avatar', initials.toUpperCase())
+  displayText(card, 'strong', name)
+  displayText(card, 'small', detail)
+  if (destination) {
+    const marker = document.createElement('span')
+    marker.textContent = pending ? pending + ' new' : '→'
+    marker.className = pending ? 'pending-count' : 'open-arrow'
+    card.append(marker)
+  }
+  return card
+}
+
+function renderPicker({profiles, mine, pending, classroom}) {
+  notice.textContent = ''
+  const registered = picker.querySelector('#registered')
+  registered.hidden = profiles.length === 0
+  picker.querySelector('#join').hidden = !!mine
+  registered.querySelector('.people').replaceChildren(...profiles.map(profile => {
+    const own = profile.id === mine
+    return personCard(profile.name, own ? profile.skill : 'Open in the browser used to register',
+      own ? 'mentor.html?as=volunteer' : null, own ? pending : 0)
+  }))
+  picker.querySelector('#classroom').replaceChildren(...mentors.map(person =>
+    personCard(person.name, person.skills.join(' · '), 'mentor.html?as=' + person.id, classroom[person.id])))
+}
 topics.forEach(([label], index) => fields.topic.add(new Option(label, index)))
 fields.topic.onchange = () => {
   fields.skill.replaceChildren(...topics[fields.topic.value].slice(1).map(skill => new Option(skill, skill)))
@@ -48,27 +84,41 @@ signup.onsubmit = async event => {
   }
 }
 
-function renderInbox({mentor, requests}) {
+function renderInbox({mentor, requests = []}) {
   notice.textContent = ''
-  signup.hidden = !!mentor && !editing
-  inbox.hidden = !mentor || editing
-  if (!mentor) return
-  displayText(inbox, 'h2', mentor.name)
-  displayText(inbox, 'p', mentor.skill + (mentor.available ? ' · Accepting requests' : ' · Profile hidden'))
-  const toggle = actionButton(mentor.available ? 'Pause requests' : 'Show profile', async () => {
-    await connect('availability', {available:!mentor.available})
-    refreshInbox()
-  })
-  inbox.querySelector('.connect-actions').replaceChildren(toggle)
+  const person = classroomMentor || mentor
+  heading.textContent = person ? 'Mentor portal' : 'Join as a mentor'
+  signup.hidden = !!person && !editing
+  inbox.hidden = !person || editing
+  if (!person) return
+  displayText(inbox, 'h2', person.name)
+  const controls = inbox.querySelector('.connect-actions')
+  if (classroomMentor) {
+    displayText(inbox, 'p', 'Classroom mentor · ' + person.skills.join(' · '))
+  } else {
+    displayText(inbox, 'p', mentor.skill + (mentor.available ? ' · Accepting requests' : ' · Profile hidden'))
+    const toggle = actionButton(mentor.available ? 'Pause requests' : 'Show profile', async () => {
+      await connect('availability', {available:!mentor.available})
+      refreshInbox()
+    })
+    controls.replaceChildren(toggle)
+    if (!requests.length) controls.append(actionButton('Edit profile', () => editProfile(mentor)))
+  }
+  const pending = requests.filter(thread => thread.status === 'pending').length
+  const count = pending ? pending + ' new request' + (pending === 1 ? '' : 's') : 'Student requests'
+  displayText(inbox, 'h2[aria-live]', count)
+  document.title = (pending ? '(' + pending + ') ' : '') + person.name + ' · MentorLink'
   const list = inbox.querySelector('.matches')
   list.replaceChildren()
   if (!requests.length) {
-    inbox.querySelector('.connect-actions').append(actionButton('Edit profile', () => editProfile(mentor)))
     list.innerHTML = '<article><h3>No requests yet</h3><p></p></article>'
-    displayText(list, 'p', 'Students can find you under ' + topics[mentor.topic][0] + ' → ' + mentor.skill +
+    displayText(list, 'p', classroomMentor
+      ? 'Choose ' + person.name + ' in the student view in this browser, or open the classroom link shared by your student.'
+      : 'Students can find you under ' + topics[mentor.topic][0] + ' → ' + mentor.skill +
       ' while your profile is visible. This page updates automatically.')
   }
-  for (const thread of requests) {
+  const ordered = requests.sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
+  for (const thread of ordered) {
     const card = document.createElement('article')
     card.innerHTML = '<small></small><h2></h2><p></p>'
     displayText(card, 'small', thread.skill + (thread.status === 'accepted' ? ' · Connected' : ' · New request'))
@@ -79,6 +129,20 @@ function renderInbox({mentor, requests}) {
   }
 }
 
-const refreshInbox = watchView(inbox, () => connect('inbox', {}), renderInbox, error => {
-  notice.textContent = error.message + ' Start it with “node server.js” and open http://127.0.0.1:3000/mentor.html.'
-})
+function showError(error) {
+  notice.textContent = error.message
+}
+
+if (classroomMentor || selectedProfile === 'volunteer') {
+  heading.textContent = 'Mentor portal'
+  document.querySelector('#switch').hidden = false
+  notice.textContent = 'Loading your inbox…'
+  refreshInbox = watchView(inbox, () => connect('inbox', {}), renderInbox, showError)
+} else {
+  picker.hidden = false
+  renderPicker({profiles:[], classroom:[]})
+  watchView(picker, () => {
+    const keys = mentors.map(person => localStorage.getItem('mentorlink-classroom-' + person.id))
+    return connect('picker', {keys})
+  }, renderPicker, showError)
+}

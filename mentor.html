@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Mentor portal · MentorLink</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script defer src="mentors.js?v=6"></script>
-  <script defer src="connect.js?v=6"></script>
-  <script defer src="portal.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script defer src="mentors.js?v=8"></script>
+  <script defer src="connect.js?v=8"></script>
+  <script defer src="portal.js?v=8"></script>
 </head>
 <body id="mentor-portal">
   <header><nav>
@@ -15,8 +15,19 @@
     <a class="portal-link" href="index.html#student">Student view →</a>
   </nav></header>
   <main>
-    <h1>Mentor portal</h1>
-    <p id="portal-status" role="status">Loading mentor profile…</p>
+    <h1>Who are you?</h1>
+    <p id="portal-status" role="status"></p>
+    <section id="picker" hidden>
+      <p class="lead">Choose your name to open your student requests.</p>
+      <section id="registered" hidden>
+        <h2>Registered mentors</h2>
+        <div class="people"></div>
+      </section>
+      <h2>Classroom mentors</h2>
+      <div id="classroom" class="people"></div>
+      <a class="portal-link" href="mentor.html?as=volunteer" id="join">+ Register as a mentor</a>
+    </section>
+    <a href="mentor.html" class="portal-link" id="switch" hidden>← Switch mentor</a>
     <form hidden>
       <p>Offer one skill you can help students practise. Your profile will appear in the student directory on this server.</p>
       <label>Display name<input required maxlength="40" name="name" placeholder="First name or nickname"></label>
@@ -30,7 +41,7 @@
     </form>
     <section id="inbox" hidden>
       <article class="connect-banner"><div><h2></h2><p></p></div><div class="connect-actions"></div></article>
-      <h2>Student requests</h2>
+      <h2 aria-live="polite">Student requests</h2>
       <div class="matches"></div>
     </section>
   </main>
