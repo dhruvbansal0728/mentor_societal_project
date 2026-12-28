@@ -1,0 +1,192 @@
+// Mentor and student access keys are separate so both roles can be tried in two tabs.
+const mentorPortal = document.body.id === 'mentor-portal'
+const role = mentorPortal ? 'mentor' : 'student'
+const accessKey = 'mentorlink-access-' + role
+
+function randomKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function connect(action, data) {
+  let options = {signal:AbortSignal.timeout(9000)}
+  if (data) {
+    try {
+      let token = localStorage.getItem(accessKey)
+      if (!token) {
+        token = randomKey()
+        localStorage.setItem(accessKey, token)
+      }
+      options.method = 'POST'
+      options.headers = {'Content-Type':'application/json', Authorization:'Bearer ' + token}
+      options.body = JSON.stringify(data)
+    } catch {
+      throw new Error('Enable browser storage to use mentor requests.')
+    }
+  }
+  let response, result
+  try {
+    response = await fetch('api/' + action, options)
+    result = await response.json()
+  } catch {
+    throw new Error('Cannot reach MentorLink. Open the app through its Node server and try again.')
+  }
+  if (!response.ok) throw new Error(result.error)
+  return result
+}
+
+// Poll only while the view that started the subscription is still open.
+function watchView(element, read, render, onError) {
+  let revision = 0
+  let timer
+  let previous
+  async function refresh() {
+    clearTimeout(timer)
+    if (!element.isConnected) return
+    const request = ++revision
+    try {
+      const data = await read()
+      if (request !== revision || !element.isConnected) return
+      const snapshot = JSON.stringify(data)
+      if (snapshot !== previous) render(data)
+      previous = snapshot
+    } catch (error) {
+      if (request !== revision || !element.isConnected) return
+      previous = undefined
+      onError(error)
+    }
+    if (request === revision && element.isConnected) timer = setTimeout(refresh, 3000)
+  }
+  refresh()
+  return refresh
+}
+
+function displayText(parent, selector, text) {
+  parent.querySelector(selector).textContent = text
+}
+
+function actionButton(label, handler, primary = false) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = label
+  if (primary) button.className = 'primary'
+  button.onclick = async () => {
+    button.disabled = true
+    try {
+      await handler()
+    } catch (error) {
+      alert(error.message)
+    } finally {
+      button.disabled = false
+    }
+  }
+  return button
+}
+
+function panel(title) {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'connection-panel'
+  dialog.setAttribute('aria-labelledby', 'connection-title')
+  dialog.innerHTML = `<button class="close" aria-label="Close">×</button>
+    <h2 id="connection-title"></h2><div class="panel-body"></div>`
+  displayText(dialog, 'h2', title)
+  dialog.querySelector('button').onclick = () => dialog.close()
+  dialog.onclose = () => dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+  return dialog
+}
+
+function openChat(thread, refresh, logAdvice) {
+  const other = mentorPortal ? thread.student : thread.mentor
+  const dialog = panel(other)
+  const body = dialog.querySelector('.panel-body')
+  body.innerHTML = `<div class="request-note"><strong></strong><p></p></div>
+    <div class="messages" role="log" aria-label="Conversation"></div>
+    <p role="status"></p>
+    <form class="compose"><textarea aria-label="Message" required maxlength="1000" rows="2"
+      placeholder="Write a message…"></textarea><button class="primary">Send</button></form>
+    <small>Keep personal details private. Messages are stored on the project server.</small>`
+  displayText(body, 'strong', thread.skill + ' · ' + thread.student + '’s request')
+  displayText(body, '.request-note p', thread.note)
+  const log = body.querySelector('.messages')
+  const form = body.querySelector('form')
+  const input = form.querySelector('textarea')
+  const status = body.querySelector('[role=status]')
+  let lastId = 0
+  const reload = watchView(body, () => connect('thread', {id:thread.id, after:lastId}), data => {
+    if (data.status !== 'accepted') {
+      dialog.close()
+      refresh()
+      return
+    }
+    status.textContent = ''
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40
+    for (const message of data.messages) {
+      if (message.id <= lastId) continue
+      const bubble = document.createElement('div')
+      const mine = message.sender === role
+      bubble.className = mine ? 'bubble mine' : 'bubble'
+      bubble.innerHTML = '<small></small><p></p>'
+      const time = new Date(message.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
+      displayText(bubble, 'small', (mine ? 'You' : other) + ' · ' + time)
+      displayText(bubble, 'p', message.body)
+      if (!mine && logAdvice) {
+        const logButton = actionButton('Log this advice', () => {
+          dialog.close()
+          logAdvice(message.body)
+        })
+        logButton.className = 'plain'
+        bubble.append(logButton)
+      }
+      log.append(bubble)
+      lastId = message.id
+      if (mine || atEnd) log.scrollTop = log.scrollHeight
+    }
+    if (!lastId) status.textContent = 'Start with a question or suggest a time to meet.'
+  }, error => status.textContent = error.message)
+  let nonce = randomKey()
+  input.oninput = () => {
+    input.setCustomValidity(input.value.trim() ? '' : 'Write a message.')
+    nonce = randomKey()
+  }
+  form.onsubmit = async event => {
+    event.preventDefault()
+    const send = form.querySelector('button')
+    if (send.disabled) return
+    send.disabled = true
+    input.readOnly = true
+    try {
+      await connect('message', {id:thread.id, body:input.value, nonce})
+      input.value = ''
+      nonce = randomKey()
+      await reload()
+    } catch (error) {
+      status.textContent = error.message
+    } finally {
+      input.readOnly = false
+      send.disabled = false
+      input.focus()
+    }
+  }
+  input.focus()
+}
+
+function threadActions(thread, refresh, logAdvice) {
+  const actions = document.createElement('div')
+  actions.className = 'connect-actions'
+  async function change(status) {
+    await connect('status', {id:thread.id, status})
+    refresh()
+  }
+  if (mentorPortal && thread.status === 'pending') {
+    actions.append(actionButton('Accept', () => change('accepted'), true),
+      actionButton('Decline', () => change('declined')))
+  } else {
+    if (thread.status === 'accepted') actions.append(actionButton('Open chat', () => openChat(thread, refresh, logAdvice), true))
+    const label = thread.status === 'accepted' ? 'End connection' : 'Cancel request'
+    actions.append(actionButton(label, () => {
+      if (confirm(label + '? This will close access for both people.')) return change('closed')
+    }))
+  }
+  return actions
+}

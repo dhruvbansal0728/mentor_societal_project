@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>MentorLink · Youth mentoring</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='%236244d6'%3E%3Ccircle cx='12' cy='8' r='5'/%3E%3Ccircle cx='29' cy='8' r='5' fill='%23f99b58'/%3E%3Cpath d='M2 15Q19 15 19 29V37Q2 35 2 22Z M38 15Q21 15 21 29V37Q38 35 38 22Z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=5">
-  <script defer src="mentors.js?v=5"></script>
-  <script defer src="storage.js?v=5"></script>
-  <script defer src="app.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="mentors.js?v=6"></script>
+  <script defer src="storage.js?v=6"></script>
+  <script defer src="connect.js?v=6"></script>
+  <script defer src="student.js?v=6"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <header><nav>
@@ -18,12 +20,13 @@
         <path d="M2 15Q19 15 19 29V37Q2 35 2 22Z M38 15Q21 15 21 29V37Q38 35 38 22Z"/>
       </svg>MentorLink
     </button>
+    <a class="portal-link" href="mentor.html" target="_blank" rel="noopener">Mentor portal ↗</a>
     <button class="plain" onclick="overview.showModal()">About the project</button>
     <button id="resume" onclick="home()">My progress</button>
   </nav></header>
   <div id="notice" role="status"></div>
   <main tabindex="-1"></main>
-  <footer>Entries stay in this browser. Leave out private, family and health details.
+  <footer>Goals and notes stay in this browser. The project server stores requests and chats. Leave out private details.
     <button class="plain" id="reset" onclick="resetEntries()">Reset my entries</button>
   </footer>
   <dialog id="overview" aria-labelledby="about">
@@ -34,7 +37,7 @@
     <h3>How a session works</h3>
     <p>In a 15-minute classroom activity, students pair up, agree on one action and schedule a check-in. At the next meeting, they review what happened and choose a new step.</p>
     <h3>What the prototype demonstrates</h3>
-    <p>It ranks fictional mentors by topic and skill. Students record conversations themselves. Task completion and self-rated confidence are tracked separately.</p>
+    <p>Volunteers join through the mentor portal. Students can request a conversation, chat after acceptance and privately log the advice. Fictional profiles are available for practice.</p>
     <h3>How we plan to evaluate it</h3>
     <p>Our target is for four of five volunteers to find and review their next action without help after reopening the app. We will also ask how clear their next step feels before and after the activity.</p>
     <h3>UN Sustainable Development Goals</h3>

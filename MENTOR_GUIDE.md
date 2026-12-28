@@ -1,5 +1,17 @@
 # MentorLink classroom activity
 
+## Run a two-person session
+
+With Node.js 24 installed, run `node server.js` in the project folder. Open [MentorLink](http://127.0.0.1:3000/) and select **Mentor portal** to open the volunteer view in another tab. Keep the server running during the activity.
+
+1. In the mentor tab, enter a display name, select **Communication → Teamwork**, describe what you can help with and choose **Join as a mentor**.
+2. In the student tab, select **Get started → Communication → Teamwork → Find my mentor**. With an existing Teamwork plan, choose **Connect with a mentor** on My progress.
+3. Select **Request session** on the volunteer’s card. Enter a display name and a question, then choose **Send request**. You can set a goal while waiting.
+4. In the mentor tab, accept the request. Both people can now use **Open chat**. Agree on a practice activity and a date to review it.
+5. In the student tab, save your goal, then use **Log a session** to record the advice and next action. Use **Review last action** when you follow up.
+
+For two devices on the same trusted network, start the server with `node server.js --lan` and use the same printed network address on both devices. Access keys, goals and session notes are tied to each browser and address. The server stores volunteer profiles, requests and messages in `.mentorlink/mentorlink.sqlite`. Use classroom nicknames and keep personal information out of chat. A mentor can pause new requests and edit their profile once all requests and chats are closed.
+
 ## Before the session
 
 Invite 10–15 students to answer two questions anonymously. Ask permission to include their answers in the class project. Participants can skip questions or stop at any time.

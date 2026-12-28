@@ -1,0 +1,7 @@
+.mentorlink/
+.env*
+node_modules/
+public/
+*.zip
+*.md
+preview.png

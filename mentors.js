@@ -14,3 +14,5 @@ const mentors = [
   ['Zoya Khan', 'I help students build daily routines and protect time for rest.', [4, 3], ['Healthy routines', 'Setting boundaries', 'Public speaking']],
   ['Dev Patel', 'I help students explain tricky concepts and practise for exams.', [0, 2], ['Exam preparation', 'Public speaking']]
 ].map(([name, intro, areas, skills], id) => ({id, name, intro, areas, skills}))
+
+if (typeof module !== 'undefined') module.exports = {topics}

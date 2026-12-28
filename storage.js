@@ -53,10 +53,10 @@ function readData(demo = location.hash === '#demo') {
   }
 }
 
-function save() {
+function save(plan = state) {
   try {
-    const storage = state.sample ? sessionStorage : localStorage
-    storage.setItem(key, JSON.stringify(state))
+    const storage = plan.sample ? sessionStorage : localStorage
+    storage.setItem(key, JSON.stringify(plan))
     storageError = false
   } catch {
     storageError = true

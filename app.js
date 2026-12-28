@@ -12,6 +12,7 @@ function value(content) {
 }
 
 function show(content, step = 0, keepPosition = false) {
+  document.querySelector('.connection-panel')?.close()
   const steps = ['Choose topic', 'Find mentor', 'Set goal']
   const progress = steps.map((label, i) => `
     <li class="${i + 1 <= step ? 'active' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}>
@@ -116,8 +117,17 @@ function home() {
   else navigate(planScreen())
 }
 
-function resetEntries() {
-  if (state.sample || !confirm('Erase your goals, sessions and ratings in this browser?')) return
+async function resetEntries() {
+  if (state.sample || !confirm('Erase your local plan and close any active mentor connection?')) return
+  if (activeConnection()) {
+    try {
+      const current = await connect('current', {})
+      if (current.id) await connect('status', {id:current.id, status:'closed'})
+    } catch (error) {
+      alert(error.message)
+      return
+    }
+  }
   planRevision++
   state = initialData()
   topic = state.topic
@@ -166,7 +176,7 @@ function landing() {
   </section>
   <section class="how"><h2>How it works</h2>
     <div class="process">
-    <div><img src="art.svg#t2" alt=""><div><h3>Find a mentor</h3><p>Choose a skill and see who can help you practise it.</p></div></div>
+    <div><img src="art.svg#t2" alt=""><div><h3>Find a mentor</h3><p>Choose a skill and send a request. Start chatting when a mentor accepts.</p></div></div>
     <div><img src="art.svg#t0" alt=""><div><h3>Make a plan</h3><p>Break your goal into small tasks and set a check-in date.</p></div></div>
     <div><img src="art.svg#t3" alt=""><div><h3>Review progress</h3><p>Track what you’ve done and decide what to try next.</p></div></div>
     </div>
@@ -207,24 +217,30 @@ function selectSkill(index) {
 }
 
 function findMentors() {
-  if (state.goal) {
+  if (state.goal || activeConnection()) {
     topic = state.topic
     skill = state.skill
   }
   const matches = mentors.filter(m => m.areas.includes(topic))
     .sort((a, b) => Number(b.skills.includes(skill)) - Number(a.skills.includes(skill)))
-  show(`<h1>Choose your mentor</h1><p class="lead">Fictional mentors for ${topics[topic][0].toLowerCase()}</p>
+  show(`<h1>Choose your mentor</h1><p class="lead">${topics[topic][0]} · ${skill}</p>
+    ${state.sample ? '' : '<section id="directory" aria-live="polite">Checking for available mentors…</section>'}
+    <section id="practice">
+    <h2>Practice profiles</h2><p>These fictional mentors are for practising the steps on your own.</p>
     <div class="matches">${matches.map(m => `
     <article><strong class="avatar">${m.name.split(' ').map(s => s[0]).join('')}</strong>
     <h2>${m.name}</h2><small>${m.skills.includes(skill) ? skill + ' · Skill match' : topics[topic][0] + ' · Topic match'}</small>
     <p>${m.intro}</p>${state.goal && state.mentor === m.id ? '<strong>Current mentor</strong>' :
       `<button onclick="pick(${m.id})">Choose ${m.name.split(' ')[0]}</button>`}</article>`).join('') ||
-    '<p>No mentors available. Try another topic.</p>'}</div>
-    ${state.goal ? '<button onclick="home()">← My progress</button>' :
+    '<p>No mentors available. Try another topic.</p>'}</div></section>
+    ${state.goal || activeConnection() ? '<button onclick="home()">← My plan</button>' :
       `<button onclick="navigate('choose')">← Change topic</button>`}`, state.goal ? 0 : 2)
+  if (!state.sample) loadDirectory()
 }
 
 function pick(id) {
+  if (activeConnection()) return
+  delete state.connection
   Object.assign(state, {topic, skill, mentor:id})
   save()
   home()
@@ -265,7 +281,7 @@ function goalForm() {
   skill = state.skill
   const goal = state.goal
   const today = localDate()
-  form(goal ? 'Edit goal' : 'Set your goal', `<p>${skill} with ${mentors[state.mentor].name}</p>
+  form(goal ? 'Edit goal' : 'Set your goal', `<p>${skill}${state.connection ? '' : ' · ' + value(mentorLabel())}</p>
     <label>My goal<input required name="title" maxlength="120" placeholder="What would you like to achieve?"></label>
     <label>Target date<input type="date" name="target" required></label>
     <label>Tasks</label><div id="tasks"></div>
@@ -293,6 +309,7 @@ function goalForm() {
   }
   updateMinimum()
   fields.target.oninput = updateMinimum
+  if (!goal && state.connection) showConnection(main.querySelector('form'))
 }
 
 function updateTaskRows() {
@@ -380,12 +397,12 @@ function logSession(index = state.goal.sessions.length) {
   form(session ? 'Edit session' : 'Log a session', `${prompts}
     <button type="button" onclick="openGuide()">Mentor guide</button>
     <label>Session date<input type="date" required name="date"></label>
-    <label>Mentor advice<textarea name="advice" required maxlength="500"></textarea></label>
+    <label>Mentor advice<textarea name="advice" required maxlength="1000"></textarea></label>
     <label>Next action<input name="action" required maxlength="180"></label>
     <label>Next check-in<input name="next" type="date" required></label>`,
     'Save session', data => {
       if (session) Object.assign(session, data)
-      else sessions.push(data)
+      else sessions.push({...data, mentor:mentorLabel()})
     })
   const fields = main.querySelector('form').elements
   fields.date.min = sessions[index - 1]?.date || ''
@@ -428,7 +445,7 @@ function sessionSummary() {
       <section id="summary">
         ${state.sample || state.legacySample ? '<strong>Simulated</strong>' : ''}
         <h2>${value(title)}</h2>
-        <p>${value(mentors[state.mentor].name)} · ${dateLabel(latest.date)}</p>
+        <p>${value(latest.mentor || mentorLabel())} · ${dateLabel(latest.date)}</p>
         <h3>Tasks</h3>
         ${tasks.map(task => `<p>${task.done ? 'Done' : 'Open'} · ${value(task.label)}</p>`).join('')}
         <h3>Latest advice</h3><p>${value(latest.advice)}</p>
@@ -541,7 +558,7 @@ function toggleChallenge() {
 
 function historyFor(goal) {
   return goal.sessions.map((s, index) => `<section class="entry">
-    <strong>${dateLabel(s.date)}</strong><p>${value(s.advice)}</p>
+    <strong>${dateLabel(s.date)}</strong>${s.mentor ? ' · ' + value(s.mentor) : ''}<p>${value(s.advice)}</p>
     Action · ${value(s.action)} <small>Check-in · ${dateLabel(s.next)}</small>
     ${s.result ? `<p><strong>${value(s.result)}</strong> · ${value(s.note)}</p>` : ''}
     ${goal === state.goal ? `<div class="actions">
@@ -560,7 +577,7 @@ function archives() {
 
 function finishGoal() {
   planRevision++
-  state.history.unshift({...state.goal, mentor:mentors[state.mentor].name, skill:state.skill})
+  state.history.unshift({...state.goal, mentor:mentorLabel(), skill:state.skill})
   state.goal = null
   save()
   navigate('goal', undefined, true)
@@ -574,8 +591,8 @@ function dashboard(keep = false) {
   const percent = Math.round(done / goal.tasks.length * 100)
   const challenge = state.challenge?.week === monday() && state.challenge
   const today = localDate()
-  show(`<h1>My progress</h1><p class="lead">${state.skill} with ${mentors[state.mentor].name}
-    <button class="plain" onclick="navigate('mentors')">Change mentor</button></p>
+  show(`<h1>My progress</h1><p class="lead">${topics[state.topic][0]} · ${state.skill}
+    ${state.connection ? '' : ` · ${value(mentorLabel())} <button class="plain" onclick="navigate('mentors')">Change mentor</button>`}</p>
     <div class="grid"><article><h2>${value(goal.title)}</h2>
     <p>Target · ${dateLabel(goal.target)}${goal.target < today && done < goal.tasks.length ? '<strong class="overdue">Overdue</strong>' : ''}</p>
     <strong>${done} of ${goal.tasks.length} tasks completed (${percent}%)</strong>
@@ -597,6 +614,7 @@ function dashboard(keep = false) {
     ${last ? `<button onclick="navigate('summary')">Session summary</button>` : ''}
     ${historyFor(goal) || '<p>Your saved sessions will appear here.</p>'}
     ${archives()}</article></div>`, 0, keep)
+  if (!state.sample) showConnection(main.querySelector('.grid'))
 }
 
 restoreScreen()
