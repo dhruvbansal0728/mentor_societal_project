@@ -138,6 +138,14 @@ if (classroomMentor || selectedProfile === 'volunteer') {
   document.querySelector('#switch').hidden = false
   notice.textContent = 'Loading your inbox…'
   refreshInbox = watchView(inbox, () => connect('inbox', {}), renderInbox, showError)
+  if (classroomMentor && !location.hash) {
+    // Ending a classroom session in the student tab retires this inbox key.
+    window.addEventListener('storage', event => {
+      if (event.key !== 'mentorlink-classroom-' + classroomMentor.id) return
+      document.querySelector('.connection-panel')?.close()
+      refreshInbox()
+    })
+  }
 } else {
   picker.hidden = false
   renderPicker({profiles:[], classroom:[]})

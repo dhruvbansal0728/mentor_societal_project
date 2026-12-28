@@ -197,14 +197,14 @@ function choose(keep = false) {
     <section class="topics" aria-label="Topics">
     ${topics.map(([name], i) => `
       <button aria-pressed="${topic === i}" onclick="selectTopic(${i})">
-        <i></i><img src="art.svg#t${i}" alt="">${name}
+        <i aria-hidden="true"></i><img src="art.svg#t${i}" alt="">${name}
       </button>`).join('')}
     </section>
     ${topic === 4 ? '<p class="callout">Mentoring is not counselling. Ask student services for your college counsellor or call Tele-MANAS in India at <a href="tel:14416">14416</a>.</p>' : ''}
     <section class="skills">
       <h2>Which skill would you like to practise?</h2>
       <div class="chips">${topics[topic].slice(1).map((name, i) => `
-        <button aria-pressed="${name === skill}" onclick="selectSkill(${i + 1})">${name}</button>`).join('')}
+        <button aria-label="${name}" aria-pressed="${name === skill}" onclick="selectSkill(${i + 1})">${name}</button>`).join('')}
       </div>
     </section>
     <button class="primary" onclick="navigate('mentors')">Find my mentor <span>→</span></button>`, 1, keep)
@@ -579,7 +579,7 @@ function historyFor(goal) {
 
 function archives() {
   return state.history.map(old => `<details><summary>Finished · ${value(old.title)}</summary>
-    <p>${old.skill} with ${old.mentor}</p>
+    <p>${value(old.skill)} with ${value(old.mentor)}</p>
     <p>Confidence · First ${old.ratings[0].score}/5 · Latest ${old.ratings.at(-1).score}/5</p>
     ${old.tasks.map(task => `<p>✓ ${value(task.label)}</p>`).join('')}
     ${historyFor(old)}</details>`).join('')
