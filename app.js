@@ -22,8 +22,11 @@ function show(content, step = 0, keepPosition = false) {
     (step === 3 && state.history.length ? '<article class="single"><h2>Finished goals</h2>' + archives() + '</article>' : '')
   main.querySelectorAll('[data-text]').forEach(node => node.textContent = values[node.dataset.text])
   values = []
-  document.querySelector('#resume').hidden = !state.goal || !!state.sample
-  document.querySelector('#reset').hidden = !!state.sample || state.mentor === null
+  const landingPage = !!main.querySelector('.hero')
+  document.querySelector('#demo').hidden = !landingPage
+  document.querySelector('nav .portal-link').hidden = landingPage
+  document.querySelector('#resume').hidden = landingPage || !state.goal || !!state.sample
+  document.querySelector('#reset').hidden = landingPage || !!state.sample || state.mentor === null
   document.querySelector('#notice').innerHTML = (storageError ? 'Browser storage unavailable. Changes may be lost on reload.' : '') +
     (state.sample ? '<span>Demo · Simulated progress</span><button onclick="startDemo()">Restart demo</button><button onclick="welcome()">Exit demo</button>' :
       state.legacySample ? 'Previously saved sample · Simulated progress' : '')
@@ -52,7 +55,8 @@ function navigate(screen, index, replace = false) {
   const replacing = replace || main.querySelector('form') || history.state?.screen === screen
   const from = replacing ? history.state?.from : history.state?.screen
   const route = {screen, index, topic, skill, planRevision, from}
-  const url = location.pathname + location.search + (state.sample ? '#demo' : '')
+  const hash = state.sample ? '#demo' : screen === 'welcome' ? '' : '#student'
+  const url = location.pathname + location.search + hash
   // Leaving a form consumes it, including when using the header or Cancel.
   if (replacing) {
     history.replaceState(route, '', url)
@@ -64,7 +68,7 @@ function navigate(screen, index, replace = false) {
 
 function availableScreen(route) {
   if (location.hash === '#home') return 'welcome'
-  if (!route) return state.sample || state.mentor !== null ? planScreen() : 'welcome'
+  if (!route) return state.sample || location.hash === '#student' ? planScreen() : 'welcome'
   const {screen, index} = route
   if (screen === 'guide') return screen
   if (state.mentor === null && route.planRevision !== planRevision) return 'welcome'
@@ -170,8 +174,10 @@ function landing() {
     <div><div class="eyebrow">Youth mentoring programme</div>
     <h1>Turn advice into<br><em>real progress.</em></h1>
     <p>Find a mentor, set a personal goal and follow up on your next step, one check-in at a time.</p>
-    <div class="actions"><button class="primary" onclick="home()">${state.mentor === null ? 'Get started' : 'Continue my plan'} <span>→</span></button>
-    <button onclick="startDemo()"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6L14 10L8 14Z" fill="currentColor"/></svg>Try demo</button></div></div>
+    <div class="actions role-actions">
+      <button class="primary" onclick="home()">Log in as student <span aria-hidden="true">→</span></button>
+      <a href="mentor.html" target="_blank" rel="noopener">Log in as mentor <span aria-hidden="true">↗</span></a>
+    </div></div>
     <img src="mentoring.webp" alt="A mentor and student planning a goal together">
   </section>
   <section class="how"><h2>How it works</h2>

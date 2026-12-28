@@ -2,10 +2,10 @@
 
 ## Run a two-person session
 
-With Node.js 24 installed, run `node server.js` in the project folder. Open [MentorLink](http://127.0.0.1:3000/) and select **Mentor portal** to open the volunteer view in another tab. Keep the server running during the activity.
+With Node.js 24 installed, run `node server.js` in the project folder. Open [MentorLink](http://127.0.0.1:3000/) and select **Log in as mentor** to open the volunteer view in another tab. Keep the server running during the activity.
 
 1. In the mentor tab, enter a display name, select **Communication → Teamwork**, describe what you can help with and choose **Join as a mentor**.
-2. In the student tab, select **Get started → Communication → Teamwork → Find my mentor**. With an existing Teamwork plan, choose **Connect with a mentor** on My progress.
+2. In the original tab, select **Log in as student → Communication → Teamwork → Find my mentor**. With an existing Teamwork plan, choose **Connect with a mentor** on My progress.
 3. Select **Request session** on the volunteer’s card. Enter a display name and a question, then choose **Send request**. You can set a goal while waiting.
 4. In the mentor tab, accept the request. Both people can now use **Open chat**. Agree on a practice activity and a date to review it.
 5. In the student tab, save your goal, then use **Log a session** to record the advice and next action. Use **Review last action** when you follow up.

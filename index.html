@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>MentorLink · Youth mentoring</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='%236244d6'%3E%3Ccircle cx='12' cy='8' r='5'/%3E%3Ccircle cx='29' cy='8' r='5' fill='%23f99b58'/%3E%3Cpath d='M2 15Q19 15 19 29V37Q2 35 2 22Z M38 15Q21 15 21 29V37Q38 35 38 22Z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script defer src="mentors.js?v=6"></script>
   <script defer src="storage.js?v=6"></script>
   <script defer src="connect.js?v=6"></script>
   <script defer src="student.js?v=6"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <header><nav>
@@ -20,9 +20,12 @@
         <path d="M2 15Q19 15 19 29V37Q2 35 2 22Z M38 15Q21 15 21 29V37Q38 35 38 22Z"/>
       </svg>MentorLink
     </button>
-    <a class="portal-link" href="mentor.html" target="_blank" rel="noopener">Mentor portal ↗</a>
+    <a class="portal-link" href="mentor.html" target="_blank" rel="noopener" hidden>Mentor portal ↗</a>
     <button class="plain" onclick="overview.showModal()">About the project</button>
-    <button id="resume" onclick="home()">My progress</button>
+    <button id="demo" onclick="startDemo()" hidden>
+      <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6L14 10L8 14Z" fill="currentColor"/></svg>Try demo
+    </button>
+    <button id="resume" onclick="home()" hidden>My progress</button>
   </nav></header>
   <div id="notice" role="status"></div>
   <main tabindex="-1"></main>
