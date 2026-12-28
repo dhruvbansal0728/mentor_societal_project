@@ -37,7 +37,8 @@ function authorization() {
 }
 
 async function connect(action, data) {
-  let options = {signal:AbortSignal.timeout(9000)}
+  const transfer = action === 'download' || data?.attachment
+  const options = {signal:AbortSignal.timeout(transfer ? 60000 : 9000)}
   if (data) {
     try {
       options.method = 'POST'
@@ -50,9 +51,13 @@ async function connect(action, data) {
   let response, result
   try {
     response = await fetch('api/' + action, options)
+    if (action === 'download' && response.ok && response.headers.get('content-type') === 'application/octet-stream') {
+      return await response.blob()
+    }
     result = await response.json()
   } catch {
-    throw new Error('Cannot reach MentorLink. Open the app through its Node server and try again.')
+    if (response?.status === 413) throw new Error('Choose a document up to 3 MB.')
+    throw new Error('Cannot reach MentorLink. Check your connection and try again.')
   }
   if (!response.ok) throw new Error(result.error)
   return result
@@ -120,6 +125,38 @@ function panel(title) {
   return dialog
 }
 
+function documentSize(bytes) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function encodeDocument(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve({name:file.name, content:reader.result.split(',')[1]})
+    reader.onerror = () => reject(new Error('Cannot read this document. Choose it again.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+function downloadButton(threadId, message) {
+  const button = actionButton('', async () => {
+    const file = await connect('download', {id:threadId, message:message.id})
+    if (file.size !== message.bytes) throw new Error('Download incomplete. Please try again.')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = message.filename
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  })
+  button.className = 'document-download'
+  button.innerHTML = '<strong></strong><small></small>'
+  displayText(button, 'strong', message.filename)
+  displayText(button, 'small', 'Download ↓ · ' + documentSize(message.bytes))
+  return button
+}
+
 function openChat(thread, refresh, logAdvice) {
   const other = mentorPortal ? thread.student : thread.mentor
   const dialog = panel(other)
@@ -127,9 +164,17 @@ function openChat(thread, refresh, logAdvice) {
   body.innerHTML = `<div class="request-note"><strong></strong><p></p></div>
     <div class="messages" role="log" aria-label="Conversation"></div>
     <p role="status"></p>
-    <form class="compose"><textarea aria-label="Message" required maxlength="1000" rows="2"
-      placeholder="Write a message…"></textarea><button class="primary">Send</button></form>
-    <small>Keep personal details private. Messages are stored on the project server.</small>`
+    <form class="compose">
+      ${mentorPortal ? `<div class="attach">
+        <input type="file" accept=".pdf,.doc,.docx,.txt" aria-label="Document" hidden>
+        <button type="button" class="plain">+ Attach document</button>
+        <small>PDF, DOC, DOCX or TXT · Up to 3 MB</small>
+      </div>` : ''}
+      <div class="compose-row"><textarea aria-label="Message" required maxlength="1000" rows="2"
+        placeholder="Write a message…"></textarea><button class="primary">Send</button></div>
+      <p role="alert"></p>
+    </form>
+    <small>Keep personal details private. Messages and files are stored on the project server.</small>`
   displayText(body, 'strong', thread.skill + ' · ' + thread.student + '’s request')
   displayText(body, '.request-note p', thread.note)
   const log = body.querySelector('.messages')
@@ -154,7 +199,8 @@ function openChat(thread, refresh, logAdvice) {
       const time = new Date(message.sent).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
       displayText(bubble, 'small', (mine ? 'You' : other) + ' · ' + time)
       displayText(bubble, 'p', message.body)
-      if (!mine && logAdvice) {
+      if (message.filename) bubble.append(downloadButton(thread.id, message))
+      if (!mine && logAdvice && message.body) {
         const logButton = actionButton('Log this advice', () => {
           dialog.close()
           logAdvice(message.body)
@@ -168,31 +214,78 @@ function openChat(thread, refresh, logAdvice) {
     }
     if (!lastId) status.textContent = 'Start with a question or suggest a time to meet.'
   }, error => status.textContent = error.message)
+  setupComposer(form, thread.id, reload)
+  input.focus()
+}
+
+function setupComposer(form, threadId, reload) {
+  const input = form.querySelector('textarea')
+  const send = form.querySelector('.primary')
+  const picker = form.querySelector('input[type=file]')
+  const attach = form.querySelector('.attach button')
+  const feedback = form.querySelector('[role=alert]')
   let nonce = randomKey()
-  input.oninput = () => {
-    input.setCustomValidity(input.value.trim() ? '' : 'Write a message.')
+  function draftChanged() {
+    feedback.textContent = ''
+    input.required = !picker?.files.length
+    input.setCustomValidity(input.required && !input.value.trim() ? 'Write a message.' : '')
     nonce = randomKey()
+  }
+  input.oninput = draftChanged
+  if (picker) {
+    const details = form.querySelector('.attach small')
+    const hint = details.textContent
+    function selectDocument() {
+      const file = picker.files[0]
+      let error = ''
+      if (file && !/\.(pdf|docx?|txt)$/i.test(file.name)) error = 'Choose a PDF, DOC, DOCX or TXT file.'
+      else if (file && !file.size) error = 'This document is empty.'
+      else if (file && file.size > 3 * 1024 * 1024) error = 'Choose a document up to 3 MB.'
+      else if (file && file.name.length > 180) error = 'Shorten the file name to 180 characters or fewer.'
+      if (error) picker.value = ''
+      const chosen = picker.files[0]
+      attach.textContent = chosen ? 'Remove document' : '+ Attach document'
+      details.textContent = chosen ? chosen.name + ' · ' + documentSize(chosen.size) : hint
+      input.placeholder = chosen ? 'Add a message (optional)' : 'Write a message…'
+      draftChanged()
+      feedback.textContent = error
+    }
+    picker.onchange = selectDocument
+    attach.onclick = () => {
+      if (!picker.files.length) return picker.click()
+      picker.value = ''
+      selectDocument()
+    }
   }
   form.onsubmit = async event => {
     event.preventDefault()
-    const send = form.querySelector('button')
     if (send.disabled) return
+    const file = picker?.files[0]
     send.disabled = true
+    if (attach) attach.disabled = true
+    if (file) send.textContent = 'Sending…'
     input.readOnly = true
+    feedback.textContent = ''
     try {
-      await connect('message', {id:thread.id, body:input.value, nonce})
+      const message = {id:threadId, body:input.value.trim(), nonce}
+      if (file) message.attachment = await encodeDocument(file)
+      await connect('message', message)
       input.value = ''
-      nonce = randomKey()
+      if (file) {
+        picker.value = ''
+        picker.dispatchEvent(new Event('change'))
+      } else draftChanged()
       await reload()
     } catch (error) {
-      status.textContent = error.message
+      feedback.textContent = error.message
     } finally {
       input.readOnly = false
       send.disabled = false
+      send.textContent = 'Send'
+      if (attach) attach.disabled = false
       input.focus()
     }
   }
-  input.focus()
 }
 
 function threadActions(thread, refresh, logAdvice) {

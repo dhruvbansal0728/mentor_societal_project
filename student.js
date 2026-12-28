@@ -193,7 +193,8 @@ function showConnection(before) {
     const latest = thread.messages.at(-1)
     let detail = 'Waiting for a reply. You can work on your goal in the meantime.'
     if (thread.status === 'accepted') {
-      detail = latest ? (latest.sender === 'student' ? 'You: ' : 'Latest message: ') + latest.body :
+      detail = latest ? (latest.sender === 'student' ? 'You: ' : 'Latest message: ') +
+        (latest.body || 'Document · ' + latest.filename) :
         'Say hello and agree on a time to practise together.'
     }
     displayText(banner, 'p', detail)

@@ -10,6 +10,8 @@ With Node.js 24 installed, run `node server.js` in the project folder. Open [Men
 2. Open **Mentor portal** in the same browser. On **Who are you?**, select **Arjun Das** with the **1 new** badge. For a second device, use **Invite a classmate** in the student view and share the private mentor link with your partner.
 3. Accept the request and open chat in both tabs. Agree on a teamwork exercise, then save a goal and log the advice in the student view.
 
+In an accepted chat, a mentor can select **Attach document**, choose a PDF, DOC, DOCX or TXT file up to 3 MB, add an optional message and press **Send**. The student can download the document from its chat bubble while the connection is active.
+
 ### Registered volunteers
 
 1. Select **Log in as mentor → Register as a mentor**. Enter a display name, select **Communication → Teamwork**, describe what you can help with and choose **Join as a mentor**. Returning volunteers select their name in the browser they registered with.

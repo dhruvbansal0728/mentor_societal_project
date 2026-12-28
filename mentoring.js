@@ -18,6 +18,10 @@ function schema(primaryKey) {
     body TEXT, sent BIGINT, nonce TEXT, UNIQUE(request, sender, nonce)
   );
   CREATE INDEX IF NOT EXISTS thread_messages ON messages(request, id);
+  CREATE TABLE IF NOT EXISTS documents (
+    message INTEGER PRIMARY KEY REFERENCES messages(id),
+    filename TEXT NOT NULL, bytes INTEGER NOT NULL, content BYTEA NOT NULL
+  );
 `
 }
 
@@ -32,6 +36,27 @@ function field(value, limit) {
 
 function checkSkill(topic, skill) {
   check(Number.isInteger(topic) && topics[topic]?.slice(1).includes(skill), 'Choose a skill for this topic.')
+}
+
+const maxDocumentBytes = 3 * 1024 * 1024
+const documentTypes = {
+  pdf: content => content.subarray(0, 5).toString() === '%PDF-',
+  doc: content => content.subarray(0, 8).toString('hex') === 'd0cf11e0a1b11ae1',
+  docx: content => content.subarray(0, 4).toString('hex') === '504b0304' && content.includes('word/document.xml'),
+  txt: content => !content.includes(0)
+}
+
+function readDocument(file) {
+  const filename = field(file.name, 180)
+  const extension = filename.split('.').pop().toLowerCase()
+  check(filename.includes('.') && !/[\\/\x00-\x1f\x7f]/.test(filename) && Object.hasOwn(documentTypes, extension),
+    'Choose a PDF, DOC, DOCX or TXT file.')
+  check(typeof file.content === 'string', 'Select a document to upload.')
+  const content = Buffer.from(file.content, 'base64')
+  check(content.length && content.toString('base64') === file.content, 'The document is empty or unreadable.')
+  check(content.length <= maxDocumentBytes, 'Choose a document up to 3 MB.', 413)
+  check(documentTypes[extension](content), 'The document does not match its file type.')
+  return {filename, content}
 }
 
 // Classroom inboxes have independent access keys, separate from volunteer profiles.
@@ -84,9 +109,11 @@ async function api(query, path, owner, data) {
   }
   if (path === 'inbox') {
     if (!mentor) return {}
-    const requests = await all(`SELECT inbox.*, latest.body, latest.sender FROM (` + requestInfo + `
+    const requests = await all(`SELECT inbox.*, latest.sender,
+      COALESCE(NULLIF(latest.body, ''), 'Document · ' || d.filename) AS body FROM (` + requestInfo + `
       WHERE m.owner = ? AND r.status IN ('pending','accepted')) inbox
       LEFT JOIN messages latest ON latest.id = (SELECT max(id) FROM messages WHERE request = inbox.id)
+      LEFT JOIN documents d ON d.message = latest.id
       ORDER BY inbox.id DESC`, owner)
     return {mentor, requests}
   }
@@ -148,32 +175,52 @@ async function api(query, path, owner, data) {
   }
   if (path === 'message') {
     check(thread.status === 'accepted', 'This conversation is inactive.', 409)
-    await all(`INSERT INTO messages(request,sender,body,sent,nonce) VALUES(?,?,?,?,?)
-      ON CONFLICT(request,sender,nonce) DO NOTHING`, data.id, isMentor ? 'mentor' : 'student', field(data.body, 1000), Date.now(), field(data.nonce, 64))
+    check(!data.attachment || isMentor, 'Only the mentor can attach documents.', 403)
+    const file = data.attachment ? readDocument(data.attachment) : null
+    const text = file && !data.body ? '' : field(data.body, 1000)
+    const message = await one(`INSERT INTO messages(request,sender,body,sent,nonce) VALUES(?,?,?,?,?)
+      ON CONFLICT(request,sender,nonce) DO NOTHING RETURNING id`,
+      data.id, isMentor ? 'mentor' : 'student', text, Date.now(), field(data.nonce, 64))
+    if (message && file) {
+      await all('INSERT INTO documents(message,filename,bytes,content) VALUES(?,?,?,?)',
+        message.id, file.filename, file.content.length, file.content)
+    }
     return {}
+  }
+  if (path === 'download') {
+    check(thread.status === 'accepted' && Number.isInteger(data.message), 'Document unavailable.', 404)
+    const file = await one(`SELECT d.content FROM documents d JOIN messages m ON m.id = d.message
+      WHERE m.request = ? AND m.id = ?`, thread.id, data.message)
+    check(file, 'Document unavailable.', 404)
+    return file.content
   }
   check(path === 'thread', 'Unknown action.', 404)
   let messages = []
   if (thread.status === 'accepted') {
-    const query = 'SELECT id,sender,body,sent FROM messages WHERE request = ?'
+    const query = `SELECT m.id,m.sender,m.body,m.sent,d.filename,d.bytes FROM messages m
+      LEFT JOIN documents d ON d.message = m.id WHERE m.request = ?`
     messages = data.preview
-      ? await all(query + ' ORDER BY id DESC LIMIT 1', data.id)
-      : await all(query + ' AND id > ? ORDER BY id', data.id, Number(data.after) || 0)
+      ? await all(query + ' ORDER BY m.id DESC LIMIT 1', data.id)
+      : await all(query + ' AND m.id > ? ORDER BY m.id', data.id, Number(data.after) || 0)
   }
   for (const message of messages) message.sent = Number(message.sent)
   return {...thread, messages}
 }
 
-async function readBody(req) {
+async function readBody(req, action) {
+  // Base64 takes four characters per three bytes. Keep the usual cap for other requests.
+  const limit = action === 'message' ? 8192 + maxDocumentBytes * 4 / 3 : 8192
   if (req.body && typeof req.body === 'object') {
-    check(Buffer.byteLength(JSON.stringify(req.body)) <= 8192, 'Message too large.', 413)
+    check(Buffer.byteLength(JSON.stringify(req.body)) <= limit, 'Message too large.', 413)
     return req.body
   }
   let raw = ''
+  let size = 0
   req.setEncoding('utf8')
   for await (const chunk of req) {
+    size += Buffer.byteLength(chunk)
+    check(size <= limit, 'Message too large.', 413)
     raw += chunk
-    check(raw.length <= 8192, 'Message too large.', 413)
   }
   try {
     const data = JSON.parse(raw)
@@ -195,19 +242,24 @@ async function handle(req, res, database) {
     }
     check(path.startsWith('api/') && req.method === 'POST', 'Not found.', 404)
     const token = req.headers.authorization
-    const data = await readBody(req)
     const action = path.slice(4)
+    const data = await readBody(req, action)
     const classroom = /^Classroom (\d+)\.([a-f0-9]{64})$/.exec(token)
     let owner
     if (classroom) {
-      check(['inbox', 'thread', 'status', 'message'].includes(action), 'Choose a mentor profile.', 403)
+      check(['inbox', 'thread', 'status', 'message', 'download'].includes(action), 'Choose a mentor profile.', 403)
       owner = classroomOwner(Number(classroom[1]), classroom[2])
     } else {
       check(/^Bearer [a-f0-9]{64}$/.test(token), 'Browser access key required.', 403)
       owner = createHash('sha256').update(token).digest('hex')
     }
-    const write = !['inbox', 'current', 'thread', 'picker'].includes(action)
+    const write = !['inbox', 'current', 'thread', 'picker', 'download'].includes(action)
     const result = await database(query => api(query, action, owner, data), write)
+    if (action === 'download') {
+      res.setHeader('Content-Type', 'application/octet-stream')
+      res.setHeader('Content-Disposition', 'attachment')
+      return res.end(result)
+    }
     res.end(JSON.stringify(result))
   } catch (error) {
     res.statusCode = error.status || 500

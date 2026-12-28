@@ -256,7 +256,18 @@ a.person:hover,a.person:focus-visible {border-color:var(--purple);box-shadow:0 4
 .bubble.mine {align-self:flex-end;background:#ede8ff;border-radius:16px 16px 3px 16px}
 .bubble small {margin-bottom:4px}
 .bubble .plain {font-size:14px;color:var(--purple);padding:6px 0 0}
-.connection-panel .compose {display:flex;gap:10px;align-items:center;margin:14px 0}
+.connection-panel .compose {margin:14px 0}
+.compose-row,.attach {display:flex;gap:10px;align-items:center}
+.attach {flex-wrap:wrap;gap:4px 12px;border-top:1px solid var(--line);padding-top:10px}
+.attach input[hidden] {display:none}
+.attach .plain {color:var(--purple);padding:6px 0;font-size:15px}
+.attach+.compose-row,.compose [role=alert] {margin-top:8px}
+.compose button:disabled,.document-download:disabled {cursor:wait;opacity:.65}
+.document-download {display:block;max-width:100%;padding:10px 14px;text-align:left;font-size:15px;overflow-wrap:anywhere}
+.document-download small {margin:2px 0 0;color:var(--purple)}
+.bubble p:not(:empty)+.document-download {margin-top:8px}
+.bubble:has(.document-download) {min-width:0}
+.messages .bubble {flex-shrink:0}
 .compose textarea {min-height:60px;margin:0;resize:vertical}
 .compose .primary {padding:12px 20px;flex:none}
 @media(max-width:760px){
@@ -265,6 +276,8 @@ a.person:hover,a.person:focus-visible {border-color:var(--purple);box-shadow:0 4
  .connect-banner {padding:18px}
  .connect-banner>div:first-child {flex-basis:100%}
  .connection-panel {padding:20px}
+ .connection-panel:has(.attach) .messages {max-height:30dvh}
+ .compose .primary {padding:12px}
  #directory .matches article:only-child:not(.connect-banner) {display:flex;gap:12px}
 }
 @media(min-width:761px) and (max-width:899px), (max-width:490px){

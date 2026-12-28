@@ -14,8 +14,18 @@ db.exec(schema('INTEGER PRIMARY KEY'))
 
 // Keep dependent reads and writes together on the single local connection.
 let queue = Promise.resolve()
-function runLocal(operation) {
-  const result = queue.then(() => operation((sql, params) => db.prepare(sql).all(...params)))
+function runLocal(operation, write) {
+  const result = queue.then(async () => {
+    if (write) db.exec('BEGIN IMMEDIATE')
+    try {
+      const response = await operation((sql, params) => db.prepare(sql).all(...params))
+      if (write) db.exec('COMMIT')
+      return response
+    } catch (error) {
+      if (write) db.exec('ROLLBACK')
+      throw error
+    }
+  })
   queue = result.catch(() => {})
   return result
 }
